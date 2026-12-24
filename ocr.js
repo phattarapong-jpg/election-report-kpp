@@ -4,7 +4,7 @@
  */
 const ref = new URL('.',location.href);
 let running=false;
-const allowedOrigin=o=>{try{const u=new URL(o);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname.endsWith('.googleusercontent.com'))}catch{return false}};
+const allowedOrigin=o=>{try{const u=new URL(o);return o===location.origin||u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname.endsWith('.googleusercontent.com'))}catch{return false}};
 const send=(origin,obj)=>window.parent.postMessage(obj,origin);
 if(window.parent!==window)window.parent.postMessage({type:'ECT_OCR_READY'},'*'); // readiness only; no document or private data
 function crop(canvas,x,y,w,h){const c=document.createElement('canvas');c.width=Math.ceil(canvas.width*w*2);c.height=Math.ceil(canvas.height*h*2);const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(canvas,canvas.width*x,canvas.height*y,canvas.width*w,canvas.height*h,0,0,c.width,c.height);return c}
