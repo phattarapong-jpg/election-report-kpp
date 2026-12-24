@@ -2,5 +2,5 @@
 // Never place Sheet ID, Drive folder ID, OTP, session token, password or API keys here.
 window.ECT_CONFIG = Object.freeze({
   province: 'กำแพงเพชร',
-  webAppUrl: ''
+  webAppUrl: 'https://script.google.com/macros/s/AKfycbz3K0-fYaAMEP7-51QsoivdeQtJkJ67yJSrOaDTFwE7Y08_iAINIMnIUgRgnBiKEaxJjA/exec'
 });
