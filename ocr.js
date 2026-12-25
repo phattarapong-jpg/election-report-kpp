@@ -7,10 +7,23 @@ let running=false;
 const allowedOrigin=o=>{try{const u=new URL(o);return o===location.origin||u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname.endsWith('.googleusercontent.com'))}catch{return false}};
 const send=(origin,obj)=>window.parent.postMessage(obj,origin);
 if(window.parent!==window)window.parent.postMessage({type:'ECT_OCR_READY'},'*'); // readiness only; no document or private data
-function crop(canvas,x,y,w,h){const c=document.createElement('canvas');c.width=Math.ceil(canvas.width*w*2);c.height=Math.ceil(canvas.height*h*2);const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(canvas,canvas.width*x,canvas.height*y,canvas.width*w,canvas.height*h,0,0,c.width,c.height);return c}
+// Remove dotted leader lines and clipped label fragments: keep only digit-height ink that does not touch the side edges.
+function inkOnly(d,W,H){
+ const dark=new Uint8Array(W*H),out=new Uint8ClampedArray(d.length).fill(255),seen=new Uint8Array(W*H),found=[];
+ for(let i=0;i<W*H;i++)dark[i]=(d[i*4]*299+d[i*4+1]*587+d[i*4+2]*114)/1000<160?1:0;
+ for(let s=0;s<W*H;s++){if(!dark[s]||seen[s])continue;const st=[s],comp=[];seen[s]=1;let top=H,bot=0,left=W,right=0;
+  while(st.length){const p=st.pop(),x=p%W,y=(p-x)/W;comp.push(p);top=Math.min(top,y);bot=Math.max(bot,y);left=Math.min(left,x);right=Math.max(right,x);
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const X=x+a,Y=y+b,n=Y*W+X;if(X>=0&&X<W&&Y>=0&&Y<H&&dark[n]&&!seen[n]){seen[n]=1;st.push(n)}}}
+  if(bot-top+1>=H*0.28&&left>0&&right<W-1)found.push({left,right,comp});
+ }
+ // Stop at a wide gap on the right side: what follows is the printed unit word, not a digit.
+ let end=0;for(const g of found.sort((a,b)=>a.left-b.left)){if(end&&g.left-end>H*0.3&&g.left>W*0.6)break;end=Math.max(end,g.right);for(const p of g.comp)for(let k=0;k<3;k++)out[p*4+k]=d[p*4+k]}
+ return out;
+}
+function crop(canvas,x,y,w,h){const c=document.createElement('canvas');c.width=Math.ceil(canvas.width*w*2);c.height=Math.ceil(canvas.height*h*2);const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(canvas,canvas.width*x,canvas.height*y,canvas.width*w,canvas.height*h,0,0,c.width,c.height);const img=ctx.getImageData(0,0,c.width,c.height);img.data.set(inkOnly(img.data,c.width,c.height));ctx.putImageData(img,0,0);return c}
 const digits='๐๑๒๓๔๕๖๗๘๙';
 const normalize=s=>String(s).replace(/[๐-๙]/g,c=>String(digits.indexOf(c))).trim().replace(/[,\s]/g,'');
-async function readNum(w,c,x,y,width,height){const {data}=await w.recognize(crop(c,x,y,width,height));const t=normalize(data.text||'');return data.confidence>=54&&/^\d{1,7}$/.test(t)?Number(t):null}
+async function readNum(w,c,x,y,width,height){const {data}=await w.recognize(crop(c,x,y,width,height));const t=normalize(data.text||'');return /^\d{1,7}$/.test(t)?Number(t):null}
 async function pages(files,log){
  const output=[];
  for(const f of files.slice(0,2)){
