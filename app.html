@@ -136,5 +136,14 @@ document.addEventListener('change',e=>{if(!S)return;const el=e.target;if(el.data
 document.addEventListener('submit',async e=>{if(e.target.id==='settingsForm'){e.preventDefault();const f=e.target,b=e.submitter;b.disabled=true;try{await api('saveSettings',{...Object.fromEntries(new FormData(f)),open:f.elements.open.checked});notify('บันทึกแล้ว');await load()}catch(err){notify(err.message,true)}finally{b.disabled=false}}});
 $('#modalForm').onsubmit=async e=>{e.preventDefault();if(!modalAction)return;const b=$('#modalSubmit');b.disabled=true;try{await modalAction(Object.fromEntries(new FormData(e.target)));$('#modal').close();notify('บันทึกสำเร็จ');await load()}catch(err){notify(err.message,true)}finally{b.disabled=false}};
 $('#closeModal').onclick=$('#cancelModal').onclick=()=>{$('#modal').close();clearPreview()};
+// Keep the list pages current so new submissions appear without pressing reload.
+let refreshing=false;
+async function autoRefresh(){
+ if(refreshing||busy||!token||!S||document.hidden||!['dashboard','reports','review'].includes(page)||$('#modal').open||['INPUT','SELECT'].includes(document.activeElement?.tagName))return;
+ refreshing=true;const t=token;
+ try{const next=await api('state');if(token===t&&['dashboard','reports','review'].includes(page)&&!$('#modal').open){S=next;render()}}catch(e){}finally{refreshing=false}
+}
+setInterval(autoRefresh,60000);
+document.addEventListener('visibilitychange',autoRefresh);
 </script>
 </body></html>
